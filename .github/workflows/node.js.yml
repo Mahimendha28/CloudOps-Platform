@@ -188,13 +188,20 @@ jobs:
         shell: bash
         env:
           INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          TLS_HOST: ${{ vars.PUBLIC_APP_HOST }}
         run: |
           set -euo pipefail
 
+          if [ -z "$TLS_HOST" ]; then
+            echo "Set the PUBLIC_APP_HOST repository variable to the EC2 public IP, Elastic IP, or public hostname."
+            exit 1
+          fi
+
           SCRIPT_CONTENT=$(base64 -w 0 deployment/scripts/rollback.sh)
+          CERTIFICATE_SCRIPT_CONTENT=$(base64 -w 0 deployment/scripts/generate-self-signed-cert.sh)
           COMPOSE_CONTENT=$(base64 -w 0 compose.ec2.yaml)
 
-          PARAMETERS=$(jq -nc --arg script "$SCRIPT_CONTENT" --arg compose "$COMPOSE_CONTENT" '{
+          PARAMETERS=$(jq -nc --arg script "$SCRIPT_CONTENT" --arg compose "$COMPOSE_CONTENT" --arg certificate "$CERTIFICATE_SCRIPT_CONTENT" --arg tlsHost "$TLS_HOST" '{
             commands: [
               "set -e",
               "mkdir -p /home/ubuntu/scripts",
@@ -204,7 +211,12 @@ jobs:
               "printf '\''%s'\'' '\''" + $script + "'\'' | base64 -d > /home/ubuntu/scripts/rollback.sh",
               "chown ubuntu:ubuntu /home/ubuntu/scripts/rollback.sh",
               "chmod 750 /home/ubuntu/scripts/rollback.sh",
-              "bash -n /home/ubuntu/scripts/rollback.sh"
+              "bash -n /home/ubuntu/scripts/rollback.sh",
+              "printf '\''%s'\'' '\''" + $certificate + "'\'' | base64 -d > /home/ubuntu/scripts/generate-self-signed-cert.sh",
+              "chown ubuntu:ubuntu /home/ubuntu/scripts/generate-self-signed-cert.sh",
+              "chmod 750 /home/ubuntu/scripts/generate-self-signed-cert.sh",
+              "bash -n /home/ubuntu/scripts/generate-self-signed-cert.sh",
+              "if [ ! -s /home/ubuntu/cloudops-tls/tls.crt ] || [ ! -s /home/ubuntu/cloudops-tls/tls.key ]; then /home/ubuntu/scripts/generate-self-signed-cert.sh \"" + $tlsHost + "\"; fi"
             ]
           }')
 

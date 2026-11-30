@@ -140,8 +140,8 @@ if [[ "$DEPLOYMENT_FAILED" == "false" ]]; then
 
     log "Checking frontend HTTP response..."
 
-    if curl --fail --silent --show-error --max-time 10 \
-        http://localhost/ >/dev/null 2>&1; then
+    if curl --fail --silent --show-error --location --insecure --max-time 10 \
+        https://localhost/ >/dev/null 2>&1; then
         FRONTEND_STATUS="healthy"
     fi
 
@@ -219,8 +219,8 @@ if [[ "$RECOVERY_BACKEND_STATUS" != "healthy" ]]; then
     fail "Previous release was redeployed but backend is not healthy. Backup retained."
 fi
 
-if ! curl --fail --silent --show-error --max-time 10 \
-    http://localhost/ >/dev/null 2>&1; then
+if ! curl --fail --silent --show-error --location --insecure --max-time 10 \
+    https://localhost/ >/dev/null 2>&1; then
     fail "Previous backend is healthy, but frontend check failed. Backup retained."
 fi
 

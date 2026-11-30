@@ -72,6 +72,34 @@ The frontend expects `VITE_API_URL` (default `http://localhost:3001`) and the
 backend supports `PORT`, `FRONTEND_ORIGIN`, `MONGODB_URI`, and `MONGODB_DB`;
 see each application's `.env.example` for safe local values.
 
+### EC2 HTTPS (self-signed certificate)
+
+The EC2 Compose deployment serves HTTPS on port 443 and redirects port 80 to
+HTTPS. Before its first deployment, create a certificate directly on the EC2
+instance. Pass the public Elastic IP, public EC2 DNS name, or another hostname
+that you will use in the browser:
+
+```bash
+sudo install -d -o ubuntu -g ubuntu -m 700 /home/ubuntu/cloudops-tls
+sudo /home/ubuntu/scripts/generate-self-signed-cert.sh <public-ip-or-hostname>
+```
+
+When using GitHub Actions, set the repository variable `PUBLIC_APP_HOST` to the
+same value instead. The deployment workflow creates the certificate only when
+it does not already exist.
+
+Set the matching browser origin in `/home/ubuntu/cloudops-secrets.env` (replace
+the placeholder):
+
+```dotenv
+FRONTEND_ORIGIN=https://<public-ip-or-hostname>
+```
+
+Allow inbound TCP ports 80 and 443 in the EC2 security group. Browsers will
+display a warning because this is a self-signed certificate; accept it only for
+this lab environment. Certificate files stay on EC2 in `/home/ubuntu/cloudops-tls`
+and are never committed to the repository.
+
 ### Migrating existing SQLite records
 
 With MongoDB running and the backend `.env` configured, run:

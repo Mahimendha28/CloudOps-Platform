@@ -9,5 +9,10 @@ dist/
 *.db-wal
 *.db-shm
 
+# TLS private keys and locally generated certificates
+*.key
+*.pem
+*.crt
+
 # Logs
 *.log
