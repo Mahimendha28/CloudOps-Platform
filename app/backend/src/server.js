@@ -3,6 +3,7 @@ import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import { databaseReadyMetric, metricsRegistry, recordRequestMetrics } from './metrics.js';
 import {
   connectDatabase,
   closeDatabase,
@@ -22,6 +23,7 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
 
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
+app.use(recordRequestMetrics);
 
 const statuses = ['healthy', 'degraded', 'unhealthy'];
 const required = (value, label) => { if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(`${label} is required.`), { status: 400 }); };
@@ -36,6 +38,7 @@ function validateService(body) { required(body.name, 'Name'); required(body.owne
 
 app.get('/health', async (_req, res) => { const ready = await databaseReady(); res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable', database: ready ? 'connected' : 'unavailable', timestamp: new Date().toISOString() }); });
 app.get('/ready', async (_req, res) => { const ready = await databaseReady(); res.status(ready ? 200 : 503).json({ ready }); });
+app.get('/metrics', async (_req, res) => { databaseReadyMetric.set((await databaseReady()) ? 1 : 0); res.set('Content-Type', metricsRegistry.contentType); res.end(await metricsRegistry.metrics()); });
 app.get('/api/dashboard', async (_req, res) => { const db = getDatabase(); const managed = { legacyId: { $exists: true } }; const [services, healthyServices, unhealthyServices, deployments, openIncidents] = await Promise.all([db.collection('services').countDocuments(managed), db.collection('services').countDocuments({ ...managed, status: 'healthy' }), db.collection('services').countDocuments({ ...managed, status: { $ne: 'healthy' } }), db.collection('deployments').countDocuments(managed), db.collection('incidents').countDocuments({ ...managed, status: 'open' })]); res.json({ services, healthyServices, unhealthyServices, deployments, openIncidents }); });
 
 app.get('/api/services', async (req, res) => { const search = String(req.query.search || '').trim(); const filter = search ? { legacyId: { $exists: true }, $or: [{ name: { $regex: search, $options: 'i' } }, { owner: { $regex: search, $options: 'i' } }] } : { legacyId: { $exists: true } }; const services = await getDatabase().collection('services').find(filter).sort({ created_at: -1 }).toArray(); res.json(services.map(serviceToApi)); });

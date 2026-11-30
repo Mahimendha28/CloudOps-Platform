@@ -100,6 +100,25 @@ display a warning because this is a self-signed certificate; accept it only for
 this lab environment. Certificate files stay on EC2 in `/home/ubuntu/cloudops-tls`
 and are never committed to the repository.
 
+### Monitoring
+
+Prometheus scrapes the backend's internal `/metrics` endpoint every 15 seconds.
+Grafana is bound to `127.0.0.1:3000` on EC2 and is therefore not publicly
+exposed. Before deploying the monitoring services, create its separate secret
+file on EC2:
+
+```bash
+sudo tee /home/ubuntu/cloudops-monitoring.env >/dev/null <<'EOF'
+GF_SECURITY_ADMIN_PASSWORD=<use-a-long-unique-password>
+EOF
+sudo chown ubuntu:ubuntu /home/ubuntu/cloudops-monitoring.env
+sudo chmod 600 /home/ubuntu/cloudops-monitoring.env
+```
+
+The deployment workflow transfers Prometheus and Grafana provisioning files.
+Access Grafana securely through an SSM port-forward, then open
+`http://localhost:3000` and sign in as `admin` with the configured password.
+
 ### Migrating existing SQLite records
 
 With MongoDB running and the backend `.env` configured, run:

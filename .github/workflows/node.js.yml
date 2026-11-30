@@ -200,11 +200,14 @@ jobs:
           SCRIPT_CONTENT=$(base64 -w 0 deployment/scripts/rollback.sh)
           CERTIFICATE_SCRIPT_CONTENT=$(base64 -w 0 deployment/scripts/generate-self-signed-cert.sh)
           COMPOSE_CONTENT=$(base64 -w 0 compose.ec2.yaml)
+          PROMETHEUS_CONFIG_CONTENT=$(base64 -w 0 monitoring/prometheus/prometheus.yml)
+          GRAFANA_DATASOURCE_CONTENT=$(base64 -w 0 monitoring/grafana/provisioning/datasources/prometheus.yml)
 
-          PARAMETERS=$(jq -nc --arg script "$SCRIPT_CONTENT" --arg compose "$COMPOSE_CONTENT" --arg certificate "$CERTIFICATE_SCRIPT_CONTENT" --arg tlsHost "$TLS_HOST" '{
+          PARAMETERS=$(jq -nc --arg script "$SCRIPT_CONTENT" --arg compose "$COMPOSE_CONTENT" --arg certificate "$CERTIFICATE_SCRIPT_CONTENT" --arg tlsHost "$TLS_HOST" --arg prometheus "$PROMETHEUS_CONFIG_CONTENT" --arg datasource "$GRAFANA_DATASOURCE_CONTENT" '{
             commands: [
               "set -e",
               "mkdir -p /home/ubuntu/scripts",
+              "mkdir -p /home/ubuntu/monitoring/prometheus /home/ubuntu/monitoring/grafana/provisioning/datasources",
               "printf '\''%s'\'' '\''" + $compose + "'\'' | base64 -d > /home/ubuntu/compose.ec2.yaml",
               "chown ubuntu:ubuntu /home/ubuntu/compose.ec2.yaml",
               "chmod 640 /home/ubuntu/compose.ec2.yaml",
@@ -216,6 +219,11 @@ jobs:
               "chown ubuntu:ubuntu /home/ubuntu/scripts/generate-self-signed-cert.sh",
               "chmod 750 /home/ubuntu/scripts/generate-self-signed-cert.sh",
               "bash -n /home/ubuntu/scripts/generate-self-signed-cert.sh",
+              "printf '\''%s'\'' '\''" + $prometheus + "'\'' | base64 -d > /home/ubuntu/monitoring/prometheus/prometheus.yml",
+              "printf '\''%s'\'' '\''" + $datasource + "'\'' | base64 -d > /home/ubuntu/monitoring/grafana/provisioning/datasources/prometheus.yml",
+              "chown -R ubuntu:ubuntu /home/ubuntu/monitoring",
+              "chmod 750 /home/ubuntu/monitoring /home/ubuntu/monitoring/prometheus /home/ubuntu/monitoring/grafana /home/ubuntu/monitoring/grafana/provisioning /home/ubuntu/monitoring/grafana/provisioning/datasources",
+              "chmod 640 /home/ubuntu/monitoring/prometheus/prometheus.yml /home/ubuntu/monitoring/grafana/provisioning/datasources/prometheus.yml",
               "if [ ! -s /home/ubuntu/cloudops-tls/tls.crt ] || [ ! -s /home/ubuntu/cloudops-tls/tls.key ]; then /home/ubuntu/scripts/generate-self-signed-cert.sh \"" + $tlsHost + "\"; fi"
             ]
           }')
