@@ -223,7 +223,7 @@ jobs:
               "printf '\''%s'\'' '\''" + $datasource + "'\'' | base64 -d > /home/ubuntu/monitoring/grafana/provisioning/datasources/prometheus.yml",
               "chown -R ubuntu:ubuntu /home/ubuntu/monitoring",
               "chmod 750 /home/ubuntu/monitoring /home/ubuntu/monitoring/prometheus /home/ubuntu/monitoring/grafana /home/ubuntu/monitoring/grafana/provisioning /home/ubuntu/monitoring/grafana/provisioning/datasources",
-              "chmod 640 /home/ubuntu/monitoring/prometheus/prometheus.yml /home/ubuntu/monitoring/grafana/provisioning/datasources/prometheus.yml",
+              "chmod 644 /home/ubuntu/monitoring/prometheus/prometheus.yml /home/ubuntu/monitoring/grafana/provisioning/datasources/prometheus.yml",
               "if [ ! -s /home/ubuntu/cloudops-tls/tls.crt ] || [ ! -s /home/ubuntu/cloudops-tls/tls.key ]; then /home/ubuntu/scripts/generate-self-signed-cert.sh \"" + $tlsHost + "\"; fi"
             ]
           }')
